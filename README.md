@@ -73,6 +73,32 @@ Ablations are config overrides, e.g. `--set model.skip_connections=false loss.su
 5. QC: vertex present; scan reaches ≥ 235 mm below the vertex; face skin not clipped by the reconstruction field of view; no tissue beside the head.
 6. Crop anchored on the skull only: top = vertex, front = anterior-most bone − 40 mm, centre = mid-sagittal bone. SDFs at 1 mm, network grid at 2 mm.
 
+## Assisted suspect sketch (in progress)
+
+The paper is being extended to an assisted suspect sketch: an LLM interviews a witness, writes a structured face
+specification, an image model draws candidate faces, and the witness refines them. The skull U-Net above becomes
+an optional evidence branch. Code lives in `sketch/`:
+
+```
+sketch/
+  spec.py         face specification: ~30 fields by region, each with value, confidence and the witness's own words;
+                  validation drops any entry whose quote the witness never said; deterministic image-model prompt
+  interview.py    LLM interview (Vietnamese or English questions, cognitive-interview order, no leading questions)
+                  and refinement ("mũi to hơn" -> spec change + regions to redraw); every turn is logged
+  llm/            provider-independent client, Gemini backend (JSON-schema output), on-disk cache of every call
+configs/sketch_llm.yaml   pinned model, temperature 0, seed, cache, offline replay
+scripts/interview.py      run a pilot interview in the terminal
+```
+
+```bash
+export GEMINI_API_KEY=...
+python scripts/interview.py --out results/interviews/pilot01.json
+```
+
+Every LLM request and response is cached under `results/llm_cache/` (git-ignored, it holds witness statements)
+with the model version the API reported; `offline: true` in the config re-runs from the cache without the API.
+Witness statements are sent to Google's Gemini API: check its data-use terms for your tier before the study.
+
 ## Data and privacy
 
 No images, meshes, or derived arrays are committed (`.gitignore`). Follow each dataset's data use agreement. See [`docs/ethics.md`](docs/ethics.md).

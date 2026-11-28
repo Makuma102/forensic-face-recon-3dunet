@@ -1,0 +1,13 @@
+# LLM used by the witness interview and refinement (sketch/interview.py).
+llm:
+  provider: gemini
+  # Pinned stable model code (Gemini API models page, checked 2026-11-28).
+  # Report this and the model_version saved with each cached call.
+  model: gemini-3.8-flash
+  temperature: 0.0
+  seed: 0
+  cache_dir: results/llm_cache     # every request/response, for audit and offline re-runs
+  offline: false                   # true = replay from cache only (reproduce the paper's numbers)
+interview:
+  language: vi                     # vi | en (language of the questions; spec values stay English)
+  max_questions: 15
