@@ -174,9 +174,11 @@ def main():
                      ("clip_spec", "clip_raw"), ("fusion", "clip_raw")):
             for k in (10, 50):
                 comps[f"{a} vs {b} @rank{k}"] = R.paired_test(*ranks[a], *ranks[b], k=k)
-        holm = R.holm({c: v["wilcoxon_rank_p"] for c, v in comps.items()})
+        # one Wilcoxon test per pair of methods (it compares expected ranks, so it does not depend on k)
+        pair_p = {c.split(" @")[0]: v["wilcoxon_rank_p"] for c, v in comps.items()}
+        holm = R.holm(pair_p)
         for c in comps:
-            comps[c]["holm_p"] = holm[c]
+            comps[c]["holm_p"] = holm[c.split(" @")[0]]
         res["comparisons"] = comps
         res["cmc"] = {m: R.cmc(*r, max_k=min(100, n)) for m, r in ranks.items()}
         results["galleries"][size] = res
