@@ -60,6 +60,8 @@ def test_leading_question_audit():
     a = audit("Can you describe the lower part of his face?", "a man with short hair")
     assert not a["suggestive"] and not a["closed"]
     assert not audit("Tell me more about the beard.", "he had a beard")["suggestive"]
+    assert audit("Anything else, such as scars or tattoos?", "a man")["suggestive_terms"] == ["scar", "tattoo"]
+    assert not audit("Can you describe his hair under the cap?", "he wore a cap")["suggestive"]
 
 
 def test_benchmark_galleries_are_nested_and_use_another_photo():

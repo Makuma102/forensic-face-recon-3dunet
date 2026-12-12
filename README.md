@@ -99,6 +99,27 @@ Every LLM request and response is cached under `results/llm_cache/` (git-ignored
 with the model version the API reported; `offline: true` in the config re-runs from the cache without the API.
 Witness statements are sent to Google's Gemini API: check its data-use terms for your tier before the study.
 
+### Description-to-identity benchmark (real data)
+
+Face2Text v2.1 descriptions (written by people, [Zenodo](https://doi.org/10.5281/zenodo.6569853), MIT) of CelebA
+photos, matched to CelebA identities (Hugging Face `flwrlabs/celeba`). 1,000 descriptions of 1,000 people; the
+gallery holds a different photo of each person plus distractors (1,000 and 10,000 people). Results and caveats:
+[`docs/sketch_results.md`](docs/sketch_results.md). On these descriptions, direct CLIP text-to-photo search (B1)
+places the person in the top 10 of 1,000 for 15.9 % of descriptions; going through the LLM face specification
+gives 12.9 %, attribute matching 5 to 8 %, chance 1 %.
+
+```
+sketch/data/benchmark.py     CelebA index from parquet, Face2Text loader, benchmark builder (nested galleries)
+sketch/eval/attributes.py    spec -> CelebA attributes; keyword baseline (no LLM)
+sketch/eval/retrieval.py     rank-k with fair tie handling, CMC, bootstrap CIs, paired tests, Holm
+sketch/eval/clip_retrieval.py  open_clip text/image embeddings (baseline B1)
+sketch/eval/leading.py       audit of interviewer questions for suggestive or yes/no wording
+scripts/prepare_text2id.py, run_interview_turn.py, eval_text2id.py, report_text2id.py
+configs/sketch_llm_lite.yaml gemini-3.5-flash-lite (free tier: 500 requests/day; gemini-3.8-flash allows 20)
+```
+
+The API key is read from `GEMINI_API_KEY` or an untracked `.env` file at the repo root (git-ignored).
+
 ## Data and privacy
 
 No images, meshes, or derived arrays are committed (`.gitignore`). Follow each dataset's data use agreement. See [`docs/ethics.md`](docs/ethics.md).

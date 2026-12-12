@@ -11,7 +11,7 @@ import re
 
 from ..spec import FIELDS
 
-_GENERIC = {"average", "normal", "none", "medium", "other", "glasses"}  # "glasses" handled below
+_GENERIC = {"average", "normal", "none", "medium", "other", "under", "plus"}   # not features
 _EXTRA = ("beard", "bearded", "moustache", "mustache", "goatee", "stubble", "sideburns", "glasses", "spectacles",
           "sunglasses", "scar", "tattoo", "mole", "freckles", "piercing", "earring", "earrings", "hat", "cap",
           "wrinkles", "bald", "balding", "dimple", "dimples", "makeup", "lipstick", "acne", "birthmark",
@@ -40,6 +40,7 @@ def audit(question: str, witness_text: str) -> dict:
     said = _words(witness_text)
     said |= {w[:-1] for w in said if w.endswith("s")}
     q = _words(question)
+    q |= {w[:-1] for w in q if w.endswith("s")}
     new_terms = sorted(t for t in q & TERMS if t not in said and t.rstrip("s") not in said)
     return {"question": question, "suggestive_terms": new_terms, "suggestive": bool(new_terms),
             "closed": bool(_CLOSED.match(question))}
