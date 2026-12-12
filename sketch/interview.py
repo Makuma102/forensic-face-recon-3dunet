@@ -18,7 +18,7 @@ def _turn_schema() -> dict:
     return {
         "type": "object",
         "properties": {
-            "spec_update": S.json_schema(),
+            "spec_update": S.llm_update_schema(),
             "next_question": {"type": ["string", "null"]},
             "done": {"type": "boolean"},
         },
@@ -29,7 +29,7 @@ def _turn_schema() -> dict:
 def _refine_schema() -> dict:
     return {
         "type": "object",
-        "properties": {"spec_update": S.json_schema(), "unclear": {"type": ["string", "null"]}},
+        "properties": {"spec_update": S.llm_update_schema(), "unclear": {"type": ["string", "null"]}},
         "required": ["spec_update", "unclear"],
     }
 

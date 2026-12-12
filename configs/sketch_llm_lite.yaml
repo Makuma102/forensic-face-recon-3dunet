@@ -1,0 +1,13 @@
+# Free-tier configuration for the benchmark runs (sketch/interview.py).
+# Observed 2026-12-12 on a free-tier key: gemini-3.8-flash allows 20 requests/day,
+# gemini-3.5-flash-lite 500/day. Report the model and the model_version saved with each cached call.
+llm:
+  provider: gemini
+  model: gemini-3.5-flash-lite
+  temperature: 0.0
+  seed: 0
+  cache_dir: results/llm_cache     # every request/response, for audit and offline re-runs
+  offline: false                   # true = replay from cache only (reproduce the paper's numbers)
+interview:
+  language: en                     # Face2Text descriptions are English
+  max_questions: 15

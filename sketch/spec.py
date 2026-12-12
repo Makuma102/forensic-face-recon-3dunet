@@ -26,7 +26,7 @@ FIELDS: dict[str, tuple[str, tuple[str, ...] | None]] = {
     "face_shape": ("whole", ("oval", "round", "square", "long", "heart", "diamond", "triangular")),
     "face_width": ("whole", ("narrow", "average", "wide")),
     "hair_length": ("hair", ("bald", "shaved", "very_short", "short", "medium", "long")),
-    "hair_colour": ("hair", ("black", "dark_brown", "light_brown", "blond", "red", "grey", "white", "dyed")),
+    "hair_colour": ("hair", ("black", "dark_brown", "brown", "light_brown", "blond", "red", "grey", "white", "dyed")),
     "hair_texture": ("hair", ("straight", "wavy", "curly", "coily")),
     "hair_style": ("hair", None),
     "hairline": ("hair", ("normal", "receding", "high", "low")),
@@ -38,7 +38,7 @@ FIELDS: dict[str, tuple[str, tuple[str, ...] | None]] = {
     "eye_spacing": ("eyes", ("close", "average", "wide")),
     "eye_colour": ("eyes", ("dark_brown", "brown", "hazel", "green", "blue", "grey")),
     "nose_size": ("nose", ("small", "average", "large")),
-    "nose_shape": ("nose", ("straight", "hooked", "flat", "upturned", "broad", "narrow", "bulbous")),
+    "nose_shape": ("nose", ("straight", "hooked", "flat", "upturned", "pointed", "broad", "narrow", "bulbous")),
     "lip_thickness": ("mouth", ("thin", "average", "full")),
     "mouth_width": ("mouth", ("narrow", "average", "wide")),
     "chin": ("chin_jaw", ("receding", "average", "prominent", "pointed", "square", "cleft")),
@@ -103,6 +103,49 @@ def json_schema() -> dict:
     }
 
 
+def llm_update_schema() -> dict:
+    """Schema the LLM writes: ``fields`` is a list of {field, value, confidence, quote}.
+
+    A list rather than an object keyed by field name, because constrained decoding emits object keys in
+    schema order: once the model has passed a key it cannot go back, and in pilot calls it then put a value
+    under the wrong field (grey hair recorded as "headwear"). Values are checked against the allowed values
+    in :func:`validate`; :func:`fields_reference` lists them in the prompt.
+    """
+    item = {
+        "type": "object",
+        "properties": {
+            "field": {"type": "string", "enum": list(FIELDS)},
+            "value": {"type": "string"},
+            "confidence": {"type": "string", "enum": list(CONFIDENCE)},
+            "quote": {"type": "string", "description": "the witness's own words, copied exactly"},
+        },
+        "required": ["field", "value", "confidence", "quote"],
+    }
+    sch = json_schema()
+    sch["properties"]["fields"] = {"type": "array", "items": item}
+    return sch
+
+
+def fields_reference() -> str:
+    """One line per field with its allowed values, for the system prompt."""
+    return "\n".join(f"- {name} ({region}): " + (" | ".join(allowed) if allowed else "short free text")
+                     for name, (region, allowed) in FIELDS.items())
+
+
+def _as_field_dict(fields) -> tuple[dict, list[str]]:
+    if isinstance(fields, dict):
+        return fields, []
+    out, problems = {}, []
+    for item in fields or []:
+        if not isinstance(item, dict) or "field" not in item:
+            problems.append(f"malformed field item {item!r}")
+            continue
+        if item["field"] in out:
+            problems.append(f"{item['field']}: given twice, kept the last")
+        out[item["field"]] = {k: item.get(k) for k in ("value", "confidence", "quote")}
+    return out, problems
+
+
 # ---------------------------------------------------------------- validation
 
 def normalise_text(s: str) -> str:
@@ -119,8 +162,9 @@ def quote_found(quote: str, witness_text: str) -> bool:
 
 def validate(update: dict, witness_text: str) -> tuple[dict, list[str]]:
     """Keep only well-formed entries whose quote occurs in ``witness_text``; return (clean update, problems)."""
-    clean, problems = empty_spec(), []
-    for name, entry in (update.get("fields") or {}).items():
+    clean = empty_spec()
+    fields, problems = _as_field_dict(update.get("fields"))
+    for name, entry in fields.items():
         if name not in FIELDS:
             problems.append(f"{name}: unknown field")
             continue
