@@ -33,7 +33,7 @@ def make_client(cfg: dict) -> LLMClient:
         from .gemini import GeminiClient
         load_env()
         inner = GeminiClient(cfg["model"], temperature=cfg.get("temperature", 0.0), seed=cfg.get("seed", 0),
-                             thinking_level=cfg.get("thinking_level"))
+                             thinking_level=cfg.get("thinking_level"), rpm=cfg.get("rpm"))
     else:
         raise ValueError(f"unknown provider {provider!r}")
     return CachedClient(inner, cfg.get("cache_dir", "results/llm_cache"), offline=cfg.get("offline", False))

@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import threading
 import time
 
 from .base import LLMClient, LLMResult
@@ -31,13 +32,19 @@ class GeminiClient(LLMClient):
     provider = "gemini"
 
     def __init__(self, model: str, temperature: float = 0.0, seed: int = 0, api_key: str | None = None,
-                 max_retries: int = 6, thinking_level: str | None = None, max_wait_s: float = 120.0):
+                 max_retries: int = 6, thinking_level: str | None = None, max_wait_s: float = 120.0,
+                 rpm: float | None = None, timeout_s: float = 120.0):
         from google import genai  # imported here so the rest of the package works without the SDK
 
         key = api_key or os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
         if not key:
             raise RuntimeError("set GEMINI_API_KEY (environment or untracked .env)")
-        self.client = genai.Client(api_key=key)
+        from google.genai import types
+
+        self.client = genai.Client(api_key=key, http_options=types.HttpOptions(timeout=int(timeout_s * 1000)))
+        # client-side pacing so parallel workers stay under the key's requests-per-minute limit
+        self._interval = 60.0 / rpm if rpm else 0.0
+        self._lock, self._next = threading.Lock(), 0.0
         self.model, self.temperature, self.seed = model, temperature, seed
         self.max_retries, self.thinking_level, self.max_wait_s = max_retries, thinking_level, max_wait_s
 
@@ -56,6 +63,15 @@ class GeminiClient(LLMClient):
             kw["thinking_config"] = types.ThinkingConfig(thinking_level=self.thinking_level)
         return types.GenerateContentConfig(**kw)
 
+    def _pace(self) -> None:
+        if not self._interval:
+            return
+        with self._lock:
+            now = time.monotonic()
+            wait = max(0.0, self._next - now)
+            self._next = max(now, self._next) + self._interval
+        time.sleep(wait)
+
     def generate_json(self, system: str, messages: list[dict], schema: dict) -> LLMResult:
         from google.genai import errors, types
 
@@ -63,6 +79,7 @@ class GeminiClient(LLMClient):
         config = self._config(system, schema)
         last = None
         for attempt in range(self.max_retries):
+            self._pace()
             try:
                 resp = self.client.models.generate_content(model=self.model, contents=contents, config=config)
                 data = json.loads(resp.text)
