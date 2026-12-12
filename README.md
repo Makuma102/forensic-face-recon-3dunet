@@ -73,6 +73,53 @@ Ablations are config overrides, e.g. `--set model.skip_connections=false loss.su
 5. QC: vertex present; scan reaches ≥ 235 mm below the vertex; face skin not clipped by the reconstruction field of view; no tissue beside the head.
 6. Crop anchored on the skull only: top = vertex, front = anterior-most bone − 40 mm, centre = mid-sagittal bone. SDFs at 1 mm, network grid at 2 mm.
 
+## Assisted suspect sketch (in progress)
+
+The paper is being extended to an assisted suspect sketch: an LLM interviews a witness, writes a structured face
+specification, an image model draws candidate faces, and the witness refines them. The skull U-Net above becomes
+an optional evidence branch. Code lives in `sketch/`:
+
+```
+sketch/
+  spec.py         face specification: ~30 fields by region, each with value, confidence and the witness's own words;
+                  validation drops any entry whose quote the witness never said; deterministic image-model prompt
+  interview.py    LLM interview (Vietnamese or English questions, cognitive-interview order, no leading questions)
+                  and refinement ("mũi to hơn" -> spec change + regions to redraw); every turn is logged
+  llm/            provider-independent client, Gemini backend (JSON-schema output), on-disk cache of every call
+configs/sketch_llm.yaml   pinned model, temperature 0, seed, cache, offline replay
+scripts/interview.py      run a pilot interview in the terminal
+```
+
+```bash
+export GEMINI_API_KEY=...
+python scripts/interview.py --out results/interviews/pilot01.json
+```
+
+Every LLM request and response is cached under `results/llm_cache/` (git-ignored, it holds witness statements)
+with the model version the API reported; `offline: true` in the config re-runs from the cache without the API.
+Witness statements are sent to Google's Gemini API: check its data-use terms for your tier before the study.
+
+### Description-to-identity benchmark (real data)
+
+Face2Text v2.1 descriptions (written by people, [Zenodo](https://doi.org/10.5281/zenodo.6569853), MIT) of CelebA
+photos, matched to CelebA identities (Hugging Face `flwrlabs/celeba`). 1,000 descriptions of 1,000 people; the
+gallery holds a different photo of each person plus distractors (1,000 and 10,000 people). Results and caveats:
+[`docs/sketch_results.md`](docs/sketch_results.md). On these descriptions, direct CLIP text-to-photo search (B1)
+places the person in the top 10 of 1,000 for 15.9 % of descriptions; going through the LLM face specification
+gives 12.9 %, attribute matching 5 to 8 %, chance 1 %.
+
+```
+sketch/data/benchmark.py     CelebA index from parquet, Face2Text loader, benchmark builder (nested galleries)
+sketch/eval/attributes.py    spec -> CelebA attributes; keyword baseline (no LLM)
+sketch/eval/retrieval.py     rank-k with fair tie handling, CMC, bootstrap CIs, paired tests, Holm
+sketch/eval/clip_retrieval.py  open_clip text/image embeddings (baseline B1)
+sketch/eval/leading.py       audit of interviewer questions for suggestive or yes/no wording
+scripts/prepare_text2id.py, run_interview_turn.py, eval_text2id.py, report_text2id.py
+configs/sketch_llm_lite.yaml gemini-3.5-flash-lite (free tier: 500 requests/day; gemini-3.8-flash allows 20)
+```
+
+The API key is read from `GEMINI_API_KEY` or an untracked `.env` file at the repo root (git-ignored).
+
 ## Data and privacy
 
 No images, meshes, or derived arrays are committed (`.gitignore`). Follow each dataset's data use agreement. See [`docs/ethics.md`](docs/ethics.md).
